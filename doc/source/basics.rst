@@ -76,7 +76,7 @@ The same metric instance can be used to evaluate multiple files.
 
 
 You do not need to keep track of the result of each call yourself: this is done automatically.
-For instance, once you have evaluated all files, you can use the overriden :func:`~pyannote.metrics.base.BaseMetric.__abs__` operator to get the accumulated value:
+For instance, once you have evaluated all files, you can use the overridden :func:`~pyannote.metrics.base.BaseMetric.__abs__` operator to get the accumulated value:
 
 .. ipython::
 
@@ -122,7 +122,7 @@ Using ``detailed=True`` will return the value of each component:
 
    In [13]: metric(reference, hypothesis, detailed=True)
 
-The accumulated value of each component can also be obtained using the overriden :func:`~pyannote.metrics.base.BaseMetric.__getitem__` operator:
+The accumulated value of each component can also be obtained using the overridden :func:`~pyannote.metrics.base.BaseMetric.__getitem__` operator:
 
 .. ipython::
    :okwarning:
