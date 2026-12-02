@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Reference &mdash; pyannote.metrics 4.0.0rc3.dev13+g2b02d0458 documentation</title>
+  <title>Reference &mdash; pyannote.metrics 4.2.1.dev1+g1c2e370c8 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/plot_directive.css" />
@@ -14,7 +14,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=a7068b1e"></script>
+      <script src="_static/documentation_options.js?v=01220c30"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -868,7 +868,11 @@ durations. <a class="reference internal" href="#pyannote.metrics.diarization.Dia
 returns 1 for a file when the predicted and reference speaker counts match,
 and 0 otherwise.
 <a class="reference internal" href="#pyannote.metrics.diarization.DiarizationSpeakerCountError" title="pyannote.metrics.diarization.DiarizationSpeakerCountError"><code class="xref py py-class docutils literal notranslate"><span class="pre">DiarizationSpeakerCountError</span></code></a> returns the
-absolute difference between these counts, in speakers. Both count distinct
+absolute difference between these counts, in speakers.
+<a class="reference internal" href="#pyannote.metrics.diarization.DiarizationRelativeSpeakerCountError" title="pyannote.metrics.diarization.DiarizationRelativeSpeakerCountError"><code class="xref py py-class docutils literal notranslate"><span class="pre">DiarizationRelativeSpeakerCountError</span></code></a>
+divides each file’s absolute count error by its reference speaker count
+(or one for an empty reference). It can exceed 100% and is reported as a
+percentage. All three metrics count distinct
 labels within the optional evaluation map (<code class="docutils literal notranslate"><span class="pre">uem</span></code>), and <code class="docutils literal notranslate"><span class="pre">abs(metric)</span></code>
 averages scores equally across files. Empty annotations contain zero speakers.</p>
 <p id="module-pyannote.metrics.diarization">Metrics for diarization</p>
@@ -1121,6 +1125,60 @@ values</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="pyannote.metrics.diarization.DiarizationPurity.compute_metric">
 <span class="sig-name descname"><span class="pre">compute_metric</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">detail</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></span><a class="reference internal" href="_modules/pyannote/metrics/diarization.html#DiarizationPurity.compute_metric"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyannote.metrics.diarization.DiarizationPurity.compute_metric" title="Link to this definition"></a></dt>
+<dd><p>Compute metric value from computed <cite>components</cite></p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>components</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – Dictionary where keys are components names and values are component
+values</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>value</strong> – Metric value</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>type depends on the metric</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="pyannote.metrics.diarization.DiarizationRelativeSpeakerCountError">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">pyannote.metrics.diarization.</span></span><span class="sig-name descname"><span class="pre">DiarizationRelativeSpeakerCountError</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/pyannote/metrics/diarization.html#DiarizationRelativeSpeakerCountError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyannote.metrics.diarization.DiarizationRelativeSpeakerCountError" title="Link to this definition"></a></dt>
+<dd><p>Mean relative absolute speaker count error per file.</p>
+<p>Each file scores <code class="docutils literal notranslate"><span class="pre">abs(predicted</span> <span class="pre">-</span> <span class="pre">reference)</span> <span class="pre">/</span> <span class="pre">max(reference,</span> <span class="pre">1)</span></code>,
+counting distinct speaker labels within the optional evaluation map
+(<code class="docutils literal notranslate"><span class="pre">uem</span></code>). Speaker identities and speech durations do not affect the score.
+Two empty annotations score zero. With an empty reference, each predicted
+speaker contributes one unit of error. Scores can exceed one (100%).</p>
+<p><code class="docutils literal notranslate"><span class="pre">abs(metric)</span></code> averages relative errors equally across files, rather than
+dividing the total absolute error by the total reference speaker count.
+Before any files have been evaluated, the error is zero. Reports express
+the error as a percentage. Lower is better.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="pyannote.metrics.diarization.DiarizationRelativeSpeakerCountError.compute_components">
+<span class="sig-name descname"><span class="pre">compute_components</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://pyannote.github.io/pyannote-core/reference.html#pyannote.core.Annotation" title="(in pyannote.core v6.0.0rc1.post2.dev7)"><span class="pre">Annotation</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">hypothesis</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://pyannote.github.io/pyannote-core/reference.html#pyannote.core.Annotation" title="(in pyannote.core v6.0.0rc1.post2.dev7)"><span class="pre">Annotation</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">uem</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://pyannote.github.io/pyannote-core/reference.html#pyannote.core.Timeline" title="(in pyannote.core v6.0.0rc1.post2.dev7)"><span class="pre">Timeline</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="_modules/pyannote/metrics/diarization.html#DiarizationRelativeSpeakerCountError.compute_components"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyannote.metrics.diarization.DiarizationRelativeSpeakerCountError.compute_components" title="Link to this definition"></a></dt>
+<dd><p>Compute metric components</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>reference</strong> (<em>type depends on the metric</em>) – Manual <cite>reference</cite></p></li>
+<li><p><strong>hypothesis</strong> (same as <cite>reference</cite>) – Evaluated <cite>hypothesis</cite></p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>components</strong> – Dictionary where keys are component names and values are component
+values</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="pyannote.metrics.diarization.DiarizationRelativeSpeakerCountError.compute_metric">
+<span class="sig-name descname"><span class="pre">compute_metric</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">detail</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></span><a class="reference internal" href="_modules/pyannote/metrics/diarization.html#DiarizationRelativeSpeakerCountError.compute_metric"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyannote.metrics.diarization.DiarizationRelativeSpeakerCountError.compute_metric" title="Link to this definition"></a></dt>
 <dd><p>Compute metric value from computed <cite>components</cite></p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>

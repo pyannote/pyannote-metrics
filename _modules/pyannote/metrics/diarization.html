@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>pyannote.metrics.diarization &mdash; pyannote.metrics 4.0.0rc3.dev13+g2b02d0458 documentation</title>
+  <title>pyannote.metrics.diarization &mdash; pyannote.metrics 4.2.1.dev1+g1c2e370c8 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/plot_directive.css" />
@@ -13,7 +13,7 @@
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=a7068b1e"></script>
+      <script src="../../../_static/documentation_options.js?v=01220c30"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/js/theme.js"></script>
@@ -224,6 +224,59 @@
         <span class="k">if</span> <span class="n">display</span><span class="p">:</span>
             <span class="nb">print</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">to_string</span><span class="p">(</span><span class="n">float_format</span><span class="o">=</span><span class="k">lambda</span> <span class="n">value</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">value</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">report</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="DiarizationRelativeSpeakerCountError">
+<a class="viewcode-back" href="../../../reference.html#pyannote.metrics.diarization.DiarizationRelativeSpeakerCountError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">DiarizationRelativeSpeakerCountError</span><span class="p">(</span><span class="n">UEMSupportMixin</span><span class="p">,</span> <span class="n">BaseMetric</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Mean relative absolute speaker count error per file.</span>
+
+<span class="sd">    Each file scores ``abs(predicted - reference) / max(reference, 1)``,</span>
+<span class="sd">    counting distinct speaker labels within the optional evaluation map</span>
+<span class="sd">    (``uem``). Speaker identities and speech durations do not affect the score.</span>
+<span class="sd">    Two empty annotations score zero. With an empty reference, each predicted</span>
+<span class="sd">    speaker contributes one unit of error. Scores can exceed one (100%).</span>
+
+<span class="sd">    ``abs(metric)`` averages relative errors equally across files, rather than</span>
+<span class="sd">    dividing the total absolute error by the total reference speaker count.</span>
+<span class="sd">    Before any files have been evaluated, the error is zero. Reports express</span>
+<span class="sd">    the error as a percentage. Lower is better.</span>
+<span class="sd">    """</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">metric_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"diarization relative speaker count error"</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">metric_components</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MetricComponents</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[</span><span class="s2">"error"</span><span class="p">,</span> <span class="s2">"files"</span><span class="p">]</span>
+
+<div class="viewcode-block" id="DiarizationRelativeSpeakerCountError.compute_components">
+<a class="viewcode-back" href="../../../reference.html#pyannote.metrics.diarization.DiarizationRelativeSpeakerCountError.compute_components">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_components</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">reference</span><span class="p">:</span> <span class="n">Annotation</span><span class="p">,</span>
+        <span class="n">hypothesis</span><span class="p">:</span> <span class="n">Annotation</span><span class="p">,</span>
+        <span class="n">uem</span><span class="p">:</span> <span class="n">Timeline</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Details</span><span class="p">:</span>
+        <span class="n">reference</span><span class="p">,</span> <span class="n">hypothesis</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">uemify</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">hypothesis</span><span class="p">,</span> <span class="n">uem</span><span class="o">=</span><span class="n">uem</span><span class="p">)</span>
+        <span class="n">expected</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">reference</span><span class="o">.</span><span class="n">labels</span><span class="p">())</span>
+        <span class="n">predicted</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">hypothesis</span><span class="o">.</span><span class="n">labels</span><span class="p">())</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"error"</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">predicted</span> <span class="o">-</span> <span class="n">expected</span><span class="p">)</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">expected</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+            <span class="s2">"files"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
+        <span class="p">}</span></div>
+
+
+<div class="viewcode-block" id="DiarizationRelativeSpeakerCountError.compute_metric">
+<a class="viewcode-back" href="../../../reference.html#pyannote.metrics.diarization.DiarizationRelativeSpeakerCountError.compute_metric">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_metric</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">detail</span><span class="p">:</span> <span class="n">Details</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">detail</span><span class="p">[</span><span class="s2">"files"</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="mf">0.0</span>
+        <span class="k">return</span> <span class="n">detail</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">/</span> <span class="n">detail</span><span class="p">[</span><span class="s2">"files"</span><span class="p">]</span></div>
 </div>
 
 
