@@ -131,6 +131,50 @@ class DiarizationSpeakerCountError(UEMSupportMixin, BaseMetric):
         return report
 
 
+class DiarizationRelativeSpeakerCountError(UEMSupportMixin, BaseMetric):
+    """Mean relative absolute speaker count error per file.
+
+    Each file scores ``abs(predicted - reference) / max(reference, 1)``,
+    counting distinct speaker labels within the optional evaluation map
+    (``uem``). Speaker identities and speech durations do not affect the score.
+    Two empty annotations score zero. With an empty reference, each predicted
+    speaker contributes one unit of error. Scores can exceed one (100%).
+
+    ``abs(metric)`` averages relative errors equally across files, rather than
+    dividing the total absolute error by the total reference speaker count.
+    Before any files have been evaluated, the error is zero. Reports express
+    the error as a percentage. Lower is better.
+    """
+
+    @classmethod
+    def metric_name(cls) -> str:
+        return "diarization relative speaker count error"
+
+    @classmethod
+    def metric_components(cls) -> MetricComponents:
+        return ["error", "files"]
+
+    def compute_components(
+        self,
+        reference: Annotation,
+        hypothesis: Annotation,
+        uem: Timeline | None = None,
+        **kwargs,
+    ) -> Details:
+        reference, hypothesis = self.uemify(reference, hypothesis, uem=uem)
+        expected = len(reference.labels())
+        predicted = len(hypothesis.labels())
+        return {
+            "error": abs(predicted - expected) / max(expected, 1),
+            "files": 1.0,
+        }
+
+    def compute_metric(self, detail: Details) -> float:
+        if detail["files"] == 0:
+            return 0.0
+        return detail["error"] / detail["files"]
+
+
 class DiarizationErrorRate(IdentificationErrorRate):
     """Diarization error rate
 

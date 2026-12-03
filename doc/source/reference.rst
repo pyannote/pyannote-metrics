@@ -141,7 +141,11 @@ durations. :class:`~pyannote.metrics.diarization.DiarizationSpeakerCountAccuracy
 returns 1 for a file when the predicted and reference speaker counts match,
 and 0 otherwise.
 :class:`~pyannote.metrics.diarization.DiarizationSpeakerCountError` returns the
-absolute difference between these counts, in speakers. Both count distinct
+absolute difference between these counts, in speakers.
+:class:`~pyannote.metrics.diarization.DiarizationRelativeSpeakerCountError`
+divides each file's absolute count error by its reference speaker count
+(or one for an empty reference). It can exceed 100% and is reported as a
+percentage. All three metrics count distinct
 labels within the optional evaluation map (``uem``), and ``abs(metric)``
 averages scores equally across files. Empty annotations contain zero speakers.
 
