@@ -33,6 +33,30 @@ from pyannote.core import Annotation, Timeline
 from pyannote.metrics.types import Details, MetricComponents
 
 
+def _same_option(a, b) -> bool:
+    """Compare two option values by value
+
+    NaN equals NaN, and objects without ``__eq__`` are compared by their
+    attributes, so an option still matches its deep copy or pickled copy.
+    """
+    if a is b:
+        return True
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_same_option(a[k], b[k]) for k in a)
+    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
+        return (
+            type(a) is type(b)
+            and len(a) == len(b)
+            and all(_same_option(x, y) for x, y in zip(a, b))
+        )
+    if type(a) is type(b) and type(a).__eq__ is object.__eq__:
+        return hasattr(a, "__dict__") and _same_option(vars(a), vars(b))
+    try:
+        return bool(np.array_equal(a, b, equal_nan=True))
+    except TypeError:
+        return bool(np.array_equal(a, b))
+
+
 class BaseMetric:
     """
     :class:`BaseMetric` is the base class for most pyannote evaluation metrics.
@@ -292,7 +316,7 @@ class BaseMetric:
 
         options, other_options = self._options(), other._options()
         for name in sorted(set(options) | set(other_options)):
-            if not np.array_equal(options.get(name), other_options.get(name)):
+            if not _same_option(options.get(name), other_options.get(name)):
                 raise ValueError(
                     f"Cannot add metrics with different options: "
                     f"{name}={options.get(name)!r} and {name}={other_options.get(name)!r}."
@@ -310,7 +334,10 @@ class BaseMetric:
         # the built-in sum() starts from 0 (its `start` argument), so 0 acts as
         # an empty metric: sum([a, b]) is (0 + a) + b, which is a + b
         if isinstance(other, (int, float)) and other == 0:
-            return self.clone() + self
+            metric = self.clone()
+            metric.results_ = [(uri, dict(c)) for uri, c in self.results_]
+            metric.accumulated_ = dict(self.accumulated_)
+            return metric
         return NotImplemented
 
     def compute_components(

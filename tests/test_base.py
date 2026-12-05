@@ -1,14 +1,11 @@
 import pickle
 
-import pytest
-
-from pyannote.core import Annotation
-from pyannote.core import Segment
-from pyannote.metrics.detection import DetectionErrorRate
-from pyannote.metrics.diarization import DiarizationErrorRate
-from pyannote.metrics.diarization import JaccardErrorRate
-
 import numpy.testing as npt
+import pytest
+from pyannote.core import Annotation, Segment
+
+from pyannote.metrics.detection import DetectionErrorRate
+from pyannote.metrics.diarization import DiarizationErrorRate, JaccardErrorRate
 
 
 @pytest.fixture
@@ -130,3 +127,36 @@ def test_sum_does_not_modify_summands(files):
 
     assert [metric.accumulated_ for metric in per_file] == accumulated
     assert [len(metric.results_) for metric in per_file] == [1, 1]
+
+
+class Normalizer:
+    pass
+
+
+class MyDER(DiarizationErrorRate):
+    def __init__(self, normalizer=None, **kwargs):
+        super().__init__(**kwargs)
+        self.normalizer = normalizer or Normalizer()
+
+
+def test_add_compares_options_by_value(files):
+    metric = MyDER()
+    metric(*files[0])
+    copy = pickle.loads(pickle.dumps(metric))
+
+    npt.assert_almost_equal(abs(sum([metric])), abs(metric), decimal=7)
+    npt.assert_almost_equal(abs(metric + copy), abs(metric), decimal=7)
+
+    nan = DiarizationErrorRate(collar=float("nan"))
+    nan + nan.clone()
+
+
+def test_sum_of_one_metric_is_a_copy(files):
+    metric = DiarizationErrorRate()
+    metric(*files[0])
+
+    total = sum([metric])
+    total(*files[1])
+
+    assert len(metric.results_) == 1
+    assert len(total.results_) == 2

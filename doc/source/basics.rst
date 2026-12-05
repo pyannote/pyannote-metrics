@@ -123,6 +123,11 @@ The sum holds the results and accumulated components of every file, so ``abs`` a
 Only metrics of the same class, initialized with the same options (e.g. ``skip_overlap``), can be added.
 :func:`~pyannote.metrics.base.BaseMetric.clone` returns a new, empty metric with the same options as an existing one.
 
+Custom metrics can be added too, as long as they follow two rules:
+
+* anything set up at init or accumulated per file is stored in an attribute whose name ends with ``_``, and ``reset()`` clears the per-file state;
+* every other attribute is an option, and must still compare equal after a deep copy or pickling (plain values, or objects whose attributes do).
+
 
 Evaluation map
 --------------
