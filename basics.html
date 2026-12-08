@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Principles &mdash; pyannote.metrics 4.2.1.dev1+g1c2e370c8 documentation</title>
+  <title>Principles &mdash; pyannote.metrics 4.3.1.dev1+gc0cf211dc documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/plot_directive.css" />
@@ -14,7 +14,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=01220c30"></script>
+      <script src="_static/documentation_options.js?v=1b5c700f"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/js/theme.js"></script>
@@ -48,6 +48,7 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial.html">Tutorial</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Principles</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#accumulation-reporting">Accumulation &amp; reporting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#parallel-processing">Parallel processing</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#evaluation-map">Evaluation map</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#components">Components</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#define-your-own-metric">Define your own metric</a></li>
@@ -177,6 +178,35 @@ For instance, once you have evaluated all files, you can use the overriden <code
 </pre></div>
 </div>
 </section>
+<section id="parallel-processing">
+<h2>Parallel processing<a class="headerlink" href="#parallel-processing" title="Link to this heading"></a></h2>
+<p>Metrics can be added together, which makes it possible to evaluate files in parallel.
+Evaluate each file with its own metric (for instance in a <cite>joblib</cite> worker), then add the metrics.
+The sum holds the results and accumulated components of every file, so <code class="docutils literal notranslate"><span class="pre">abs</span></code> and <code class="xref py py-func docutils literal notranslate"><span class="pre">report()</span></code> behave as if a single metric had evaluated all of them.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">joblib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Parallel</span><span class="p">,</span> <span class="n">delayed</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyannote.metrics.diarization</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiarizationErrorRate</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">hypothesis</span><span class="p">,</span> <span class="n">uem</span><span class="p">):</span>
+    <span class="n">metric</span> <span class="o">=</span> <span class="n">DiarizationErrorRate</span><span class="p">()</span>
+    <span class="n">metric</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">hypothesis</span><span class="p">,</span> <span class="n">uem</span><span class="o">=</span><span class="n">uem</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">metric</span>
+
+<span class="n">metrics</span> <span class="o">=</span> <span class="n">Parallel</span><span class="p">(</span><span class="n">n_jobs</span><span class="o">=</span><span class="mi">8</span><span class="p">)(</span>
+    <span class="n">delayed</span><span class="p">(</span><span class="n">evaluate</span><span class="p">)(</span><span class="n">references</span><span class="p">[</span><span class="n">uri</span><span class="p">],</span> <span class="n">hypotheses</span><span class="p">[</span><span class="n">uri</span><span class="p">],</span> <span class="n">uems</span><span class="p">[</span><span class="n">uri</span><span class="p">])</span>
+    <span class="k">for</span> <span class="n">uri</span> <span class="ow">in</span> <span class="n">uris</span>
+<span class="p">)</span>
+<span class="n">metric</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">metrics</span><span class="p">)</span>
+<span class="n">report</span> <span class="o">=</span> <span class="n">metric</span><span class="o">.</span><span class="n">report</span><span class="p">(</span><span class="n">display</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Only metrics of the same class, initialized with the same options (e.g. <code class="docutils literal notranslate"><span class="pre">skip_overlap</span></code>), can be added.
+<code class="xref py py-func docutils literal notranslate"><span class="pre">clone()</span></code> returns a new, empty metric with the same options as an existing one.</p>
+<p>Custom metrics can be added too, as long as they follow two rules:</p>
+<ul class="simple">
+<li><p>anything set up at init or accumulated per file is stored in an attribute whose name ends with <code class="docutils literal notranslate"><span class="pre">_</span></code>, and <code class="docutils literal notranslate"><span class="pre">reset()</span></code> clears the per-file state;</p></li>
+<li><p>every other attribute is an option, and must still compare equal after a deep copy or pickling (plain values, or objects whose attributes do).</p></li>
+</ul>
+</section>
 <section id="evaluation-map">
 <h2>Evaluation map<a class="headerlink" href="#evaluation-map" title="Link to this heading"></a></h2>
 <p>Though audio files can always be processed entirely (from beginning to end), there are cases where reference annotations are only available for some regions of the audio files.
@@ -195,11 +225,11 @@ For instance, the diarization error rate is the combination of false alarm (non-
 <p>Using <code class="docutils literal notranslate"><span class="pre">detailed=True</span></code> will return the value of each component:</p>
 <div class="highlight-ipython notranslate"><div class="highlight"><pre><span></span><span class="n">In</span> <span class="p">[</span><span class="mi">17</span><span class="p">]:</span> <span class="n">metric</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">hypothesis</span><span class="p">,</span> <span class="n">detailed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">Out</span><span class="p">[</span><span class="mi">17</span><span class="p">]:</span> 
-<span class="p">{</span><span class="s1">'total'</span><span class="p">:</span> <span class="mf">31.0</span><span class="p">,</span>
+<span class="p">{</span><span class="s1">'missed detection'</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">,</span>
  <span class="s1">'confusion'</span><span class="p">:</span> <span class="mf">7.0</span><span class="p">,</span>
  <span class="s1">'false alarm'</span><span class="p">:</span> <span class="mf">7.0</span><span class="p">,</span>
+ <span class="s1">'total'</span><span class="p">:</span> <span class="mf">31.0</span><span class="p">,</span>
  <span class="s1">'correct'</span><span class="p">:</span> <span class="mf">22.0</span><span class="p">,</span>
- <span class="s1">'missed detection'</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">,</span>
  <span class="s1">'diarization error rate'</span><span class="p">:</span> <span class="mf">0.5161290322580645</span><span class="p">}</span>
 </pre></div>
 </div>
@@ -212,11 +242,11 @@ For instance, the diarization error rate is the combination of false alarm (non-
 
 <span class="n">In</span> <span class="p">[</span><span class="mi">20</span><span class="p">]:</span> <span class="n">metric</span><span class="p">[:]</span>
 <span class="n">Out</span><span class="p">[</span><span class="mi">20</span><span class="p">]:</span> 
-<span class="p">{</span><span class="s1">'total'</span><span class="p">:</span> <span class="mf">61.0</span><span class="p">,</span>
+<span class="p">{</span><span class="s1">'missed detection'</span><span class="p">:</span> <span class="mf">5.0</span><span class="p">,</span>
  <span class="s1">'confusion'</span><span class="p">:</span> <span class="mf">13.0</span><span class="p">,</span>
  <span class="s1">'false alarm'</span><span class="p">:</span> <span class="mf">11.0</span><span class="p">,</span>
- <span class="s1">'correct'</span><span class="p">:</span> <span class="mf">43.0</span><span class="p">,</span>
- <span class="s1">'missed detection'</span><span class="p">:</span> <span class="mf">5.0</span><span class="p">}</span>
+ <span class="s1">'total'</span><span class="p">:</span> <span class="mf">61.0</span><span class="p">,</span>
+ <span class="s1">'correct'</span><span class="p">:</span> <span class="mf">43.0</span><span class="p">}</span>
 </pre></div>
 </div>
 </section>
