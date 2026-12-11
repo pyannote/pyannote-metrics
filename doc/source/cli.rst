@@ -41,6 +41,8 @@ Practically, the first positional argument (e.g. ``diarization``, above) is a fl
 Apart from the ``diarization`` flag that is used for evaluating speaker diarization results, other available flags are ``detection`` (speech activity detection), ``segmentation`` (speaker change detection), and ``identification`` (supervised speaker identification).
 Depending on the task, a different set of evaluation metrics is computed.
 
+For ``diarization``, ``--pause-threshold=<seconds>`` additionally splits the diarization error rate into core and pause-attributable errors (see :class:`DecomposedDiarizationErrorRate`), counting pauses up to that duration (``inf`` for no limit). It cannot be combined with ``--greedy``.
+
 Datasets and protocols
 ----------------------
 
