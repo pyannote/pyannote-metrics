@@ -1,5 +1,9 @@
 # Changelog
 
+## Next version
+
+- fix: fix `JaccardErrorRate` to use the mapping that minimizes the Jaccard error rate (@antonsoo)
+
 ## Version 4.3.0 (2026-12-02)
 
 - feat: add `DiarizationRelativeSpeakerCountError`, averaged equally across files
