@@ -322,19 +322,6 @@ class DecomposedDiarizationErrorRate(DiarizationErrorRate):
     detection and false alarm are each split into a pause-attributable part
     and a core part, while speaker confusion is always part of core error.
 
-    For each pair of mapped reference and hypothesis speakers, an internal
-    pause of the hypothesis speaker (a gap with activity on both sides) is
-    pause-fill-compatible when (i) it lasts at most `pause_threshold`, and
-    (ii-iii) a single segment of the reference speaker strictly extends
-    beyond both of its boundaries. Reference pauses are handled symmetrically.
-    At any time t, with P_M(t) (resp. P_F(t)) the number of mapped pairs for
-    which t lies within a compatible hypothesis (resp. reference) pause:
-
-        missed detection (pause) = ∫ min(M(t), P_M(t)) dt
-        false alarm (pause) = ∫ min(F(t), P_F(t)) dt
-
-    and the remaining missed detection and false alarm are core errors.
-
     Parameters
     ----------
     pause_threshold : float, optional
