@@ -102,6 +102,67 @@ def test_cli_reports(command, monkeypatch, capsys):
     assert len(reported) == (4 if command in {"detection", "segmentation"} else 3)
 
 
+@pytest.mark.parametrize("pause_threshold", [0.0, 1.0, float("inf")])
+def test_cli_diarization_pause_threshold(pause_threshold, capsys):
+    pytest.importorskip("docopt")
+    pytest.importorskip("tabulate")
+    from types import SimpleNamespace
+
+    from pyannote.core import Annotation, Segment, Timeline
+
+    from pyannote.metrics import cli
+
+    reference = Annotation(uri="test")
+    reference[Segment(0, 2)] = "speaker"
+    reference[Segment(3, 5)] = "speaker"
+    hypothesis = Annotation(uri="test")
+    hypothesis[Segment(0, 5)] = "speaker"  # fills the 1s reference pause
+    item = {
+        "uri": "test",
+        "annotation": reference,
+        "annotated": Timeline([Segment(0, 6)]),
+    }
+    protocol = SimpleNamespace(test=lambda: iter([item]))
+    cli.diarization(
+        protocol, "test", {"test": hypothesis}, pause_threshold=pause_threshold
+    )
+    output = capsys.readouterr().out
+    header = output.splitlines()[0].split()
+    for column in ["core", "pause", "purity", "coverage"]:
+        assert column in header
+    assert f"pause threshold = {pause_threshold:g} s" in output
+    total = output.splitlines()[-1].split()
+    # TOTAL, DER, core DER, pause DER: 1s false alarm over 4s of speech
+    assert total[:4] == (
+        ["TOTAL", "25.00", "25.00", "0.00"]
+        if pause_threshold < 1.0
+        else ["TOTAL", "25.00", "0.00", "25.00"]
+    )
+
+
+def test_cli_diarization_pause_threshold_and_greedy():
+    pytest.importorskip("docopt")
+    pytest.importorskip("tabulate")
+    from pyannote.metrics import cli
+
+    with pytest.raises(ValueError):
+        cli.diarization(None, "test", {}, greedy=True, pause_threshold=1.0)
+
+
+def test_cli_pause_threshold_option():
+    docopt = pytest.importorskip("docopt").docopt
+    pytest.importorskip("tabulate")
+    from pyannote.metrics import cli
+
+    arguments = docopt(
+        cli.__doc__,
+        argv=["diarization", "--pause-threshold=inf", "X.SpeakerDiarization.Y", "h"],
+    )
+    assert arguments["--pause-threshold"] == "inf"
+    arguments = docopt(cli.__doc__, argv=["diarization", "X.SpeakerDiarization.Y", "h"])
+    assert arguments["--pause-threshold"] is None
+
+
 @pytest.mark.parametrize("optimized", [False, True])
 def test_spotting_input_validation(optimized):
     pytest.importorskip("docopt")
