@@ -1,5 +1,10 @@
 # Changelog
 
+## develop
+
+- feat: add new metric to split DER into pause and core components ([Horiguchi et al.](https://arxiv.org/abs/2609.11007))
+- feat: add `--pause-threshold` option to `pyannote-metrics diarization` to report core and pause DER
+
 ## Version 4.2.0 (2026-10-16)
 
 - BREAKING: require Python 3.11 or newer; Python 3.10 is no longer supported
