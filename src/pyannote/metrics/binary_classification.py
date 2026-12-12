@@ -71,11 +71,9 @@ def det_curve(
     if distances:
         thresholds = -thresholds
 
-    # estimate equal error rate
-    eer_index = np.where(fpr > fnr)[0][0]
-    eer = 0.25 * (
-        fpr[eer_index - 1] + fpr[eer_index] + fnr[eer_index - 1] + fnr[eer_index]
-    )
+    # FPR - FNR increases along the curve. Interpolate the crossing at zero
+    # so an observed point with equal rates is returned exactly.
+    eer = np.interp(0.0, fpr - fnr, fpr)
 
     return fpr, fnr, thresholds, eer
 
