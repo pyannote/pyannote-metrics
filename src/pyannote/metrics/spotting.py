@@ -74,8 +74,9 @@ class LowLatencySpeakerSpotting(BaseMetric):
     def metric_name(cls) -> str:
         return "Low-latency speaker spotting"
 
-    def metric_components(self) -> dict[str, float]:
-        return {"target": 0.0}
+    @classmethod
+    def metric_components(cls) -> MetricComponents:
+        return [SPOTTING_TARGET]
 
     def __init__(
         self, thresholds: ArrayLike | None = None, latencies: ArrayLike | None = None
@@ -153,14 +154,14 @@ class LowLatencySpeakerSpotting(BaseMetric):
         return {
             SPOTTING_TARGET: target_trial,
             SPOTTING_SPK_LATENCY: self.latencies,
-            SPOTTING_SCORE: spk_score,
+            SPOTTING_SPK_SCORE: spk_score,
             SPOTTING_ABS_LATENCY: self.latencies,
             SPOTTING_ABS_SCORE: abs_score,
         }
 
     def _variable_latency(
         self,
-        reference: Timeline | Annotation,
+        reference: Timeline,
         timestamps: list[float],
         scores: list[float],
         **kwargs,
@@ -169,8 +170,6 @@ class LowLatencySpeakerSpotting(BaseMetric):
         # pre-compute latencies
         speaker_latency = np.nan * np.ones((len(timestamps), 1))
         absolute_latency = np.nan * np.ones((len(timestamps), 1))
-        if isinstance(reference, Annotation):
-            reference = reference.get_timeline(copy=False)
         if reference:
             first_time = reference[0].start
             for i, t in enumerate(timestamps):
@@ -233,6 +232,8 @@ class LowLatencySpeakerSpotting(BaseMetric):
         hypothesis : SlidingWindowFeature or (time, score) iterable
         """
 
+        if isinstance(reference, Annotation):
+            reference = reference.get_timeline(copy=False)
         if isinstance(hypothesis, SlidingWindowFeature):
             hypothesis = [(window.end, value) for window, value in hypothesis]
         timestamps, scores = zip(*hypothesis)
