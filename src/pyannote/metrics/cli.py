@@ -30,7 +30,7 @@ Usage:
   pyannote-metrics detection [--subset=<subset> --collar=<seconds> --skip-overlap] <database.task.protocol> <hypothesis.rttm>
   pyannote-metrics segmentation [--subset=<subset> --tolerance=<seconds>] <database.task.protocol> <hypothesis.rttm>
   pyannote-metrics overlap [--subset=<subset> --collar=<seconds>] <database.task.protocol> <hypothesis.rttm>
-  pyannote-metrics diarization [--subset=<subset> --greedy --collar=<seconds> --skip-overlap] <database.task.protocol> <hypothesis.rttm>
+  pyannote-metrics diarization [--subset=<subset> --greedy --collar=<seconds> --skip-overlap --pause-threshold=<seconds>] <database.task.protocol> <hypothesis.rttm>
   pyannote-metrics identification [--subset=<subset> --collar=<seconds> --skip-overlap] <database.task.protocol> <hypothesis.rttm>
   pyannote-metrics spotting [--subset=<subset> --latency=<seconds>... --filter=<expression>...] <database.task.protocol> <hypothesis.json>
   pyannote-metrics -h | --help
@@ -43,6 +43,10 @@ Options:
   --skip-overlap             Do not evaluate overlap regions.
   --tolerance=<seconds>      Tolerance, in seconds [default: 0.5].
   --greedy                   Use greedy diarization error rate.
+  --pause-threshold=<seconds>  Split diarization error rate into core and
+                             pause-attributable errors, attributing pauses up
+                             to this duration (use "inf" for no limit).
+                             Not compatible with --greedy.
   --latency=<seconds>        Evaluate with fixed latency.
   --filter=<expression>      Filter out target trials that do not match the
                              expression; e.g. use --filter="speech>10" to skip
@@ -111,6 +115,7 @@ from pyannote.metrics.detection import (
     DetectionRecall,
 )
 from pyannote.metrics.diarization import (
+    DecomposedDiarizationErrorRate,
     DiarizationCoverage,
     DiarizationErrorRate,
     DiarizationPurity,
@@ -330,9 +335,18 @@ def segmentation(protocol, subset, hypotheses, tolerance=0.5):
 
 
 def diarization(
-    protocol, subset, hypotheses, greedy=False, collar=0.0, skip_overlap=False
+    protocol,
+    subset,
+    hypotheses,
+    greedy=False,
+    collar=0.0,
+    skip_overlap=False,
+    pause_threshold=None,
 ):
     options = {"collar": collar, "skip_overlap": skip_overlap}
+
+    if greedy and pause_threshold is not None:
+        raise ValueError("'pause_threshold' cannot be used with greedy mapping.")
 
     metrics = {
         "purity": DiarizationPurity(**options),
@@ -341,6 +355,10 @@ def diarization(
 
     if greedy:
         metrics["error"] = GreedyDiarizationErrorRate(**options)
+    elif pause_threshold is not None:
+        metrics["error"] = DecomposedDiarizationErrorRate(
+            pause_threshold=pause_threshold, **options
+        )
     else:
         metrics["error"] = DiarizationErrorRate(**options)
 
@@ -353,21 +371,26 @@ def diarization(
     report["purity", "%"] = purity[metrics["purity"].name, "%"]
     report["coverage", "%"] = coverage[metrics["coverage"].name, "%"]
 
+    # error rate(s) first (DER, then core and pause DER when decomposed),
+    # then purity and coverage, then components
     columns = list(report.columns)
-    report = report[[columns[0]] + columns[-2:] + columns[1:-2]]
+    rates = 1 if pause_threshold is None else 3
+    report = report[columns[:rates] + columns[-2:] + columns[rates:-2]]
 
     report = reindex(report)
 
-    summary = "Diarization ({:s}collar = {:g} ms{})".format(
+    summary = "Diarization ({:s}collar = {:g} ms{}{})".format(
         "greedy, " if greedy else "",
         1000 * collar,
         ", no overlap" if skip_overlap else "",
+        "" if pause_threshold is None else f", pause threshold = {pause_threshold:g} s",
     )
 
+    named = rates + 2
     headers = (
         [summary]
-        + [report.columns[i][0] for i in range(3)]
-        + ["%" if c[1] == "%" else c[0] for c in report.columns[3:]]
+        + [report.columns[i][0] for i in range(named)]
+        + ["%" if c[1] == "%" else c[0] for c in report.columns[named:]]
     )
 
     print(
@@ -677,6 +700,11 @@ def main():
 
     if arguments["diarization"]:
         greedy = arguments["--greedy"]
+        pause_threshold = arguments["--pause-threshold"]
+        if pause_threshold is not None:
+            pause_threshold = float(pause_threshold)
+            if greedy:
+                sys.exit("--pause-threshold cannot be used with --greedy.")
         diarization(
             protocol,
             subset,
@@ -684,6 +712,7 @@ def main():
             greedy=greedy,
             collar=collar,
             skip_overlap=skip_overlap,
+            pause_threshold=pause_threshold,
         )
 
     if arguments["identification"]:
