@@ -22,6 +22,7 @@
 
 # AUTHORS
 # Hervé BREDIN - http://herve.niderb.fr
+import copy
 import warnings
 
 import numpy as np
@@ -30,6 +31,30 @@ import scipy.stats
 from pyannote.core import Annotation, Timeline
 
 from pyannote.metrics.types import Details, MetricComponents
+
+
+def _same_option(a, b) -> bool:
+    """Compare two option values by value
+
+    NaN equals NaN, and objects without ``__eq__`` are compared by their
+    attributes, so an option still matches its deep copy or pickled copy.
+    """
+    if a is b:
+        return True
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_same_option(a[k], b[k]) for k in a)
+    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
+        return (
+            type(a) is type(b)
+            and len(a) == len(b)
+            and all(_same_option(x, y) for x, y in zip(a, b))
+        )
+    if type(a) is type(b) and type(a).__eq__ is object.__eq__:
+        return hasattr(a, "__dict__") and _same_option(vars(a), vars(b))
+    try:
+        return bool(np.array_equal(a, b, equal_nan=True))
+    except TypeError:
+        return bool(np.array_equal(a, b))
 
 
 class BaseMetric:
@@ -244,6 +269,76 @@ class BaseMetric:
     def __iter__(self):
         """Iterator over the accumulated (uri, value)"""
         yield from self.results_
+
+    def clone(self) -> "BaseMetric":
+        """Construct a new empty metric with the same parameters as `self`.
+
+        Clone does a deep copy of the metric without actually copying any
+        results or accumulators. It returns a new metric (with the same
+        parameters) that has not yet been used to evaluate any data.
+        """
+        metric = self.__class__.__new__(self.__class__)
+        for name, value in vars(self).items():
+            if name not in ("accumulated_", "results_"):
+                setattr(metric, name, copy.deepcopy(value))
+        metric.reset()
+        return metric
+
+    def _options(self) -> dict:
+        # options (e.g. `collar`) are plain attributes, while anything set up
+        # at init or accumulated during evaluation ends with an underscore
+        return {
+            name: value for name, value in vars(self).items() if not name.endswith("_")
+        }
+
+    def __add__(self, other) -> "BaseMetric":
+        """Combine metrics that evaluated different files
+
+        This allows evaluating files in parallel: each worker evaluates its
+        own files with its own metric, and the metrics are then added.
+        ``abs(a + b)`` is the value a single metric would have after
+        evaluating the files of both ``a`` and ``b``.
+
+        Raises
+        ------
+        TypeError
+            If metrics are not instances of the same class.
+        ValueError
+            If metrics were not initialized with the same options.
+        """
+        if not isinstance(other, BaseMetric):
+            return NotImplemented
+
+        if type(other) is not type(self):
+            raise TypeError(
+                f"Cannot add {type(self).__name__} and {type(other).__name__}."
+            )
+
+        options, other_options = self._options(), other._options()
+        for name in sorted(set(options) | set(other_options)):
+            if not _same_option(options.get(name), other_options.get(name)):
+                raise ValueError(
+                    f"Cannot add metrics with different options: "
+                    f"{name}={options.get(name)!r} and {name}={other_options.get(name)!r}."
+                )
+
+        metric = self.clone()
+        metric.results_ = self.results_ + other.results_
+        for name in self.components_:
+            metric.accumulated_[name] = (
+                self.accumulated_[name] + other.accumulated_[name]
+            )
+        return metric
+
+    def __radd__(self, other) -> "BaseMetric":
+        # the built-in sum() starts from 0 (its `start` argument), so 0 acts as
+        # an empty metric: sum([a, b]) is (0 + a) + b, which is a + b
+        if isinstance(other, (int, float)) and other == 0:
+            metric = self.clone()
+            metric.results_ = [(uri, dict(c)) for uri, c in self.results_]
+            metric.accumulated_ = dict(self.accumulated_)
+            return metric
+        return NotImplemented
 
     def compute_components(
         self,

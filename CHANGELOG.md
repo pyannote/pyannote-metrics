@@ -4,11 +4,15 @@
 
 - feat: add new metric to split DER into pause and core components ([Horiguchi et al.](https://arxiv.org/abs/2609.11007))
 - feat: add `--pause-threshold` option to `pyannote-metrics diarization` to report core and pause DER
+## Version 4.3.0 (2026-12-02)
+
+- feat: add `DiarizationRelativeSpeakerCountError`, averaged equally across files
 
 ## Version 4.2.0 (2026-10-16)
 
 - BREAKING: require Python 3.11 or newer; Python 3.10 is no longer supported
 - feat: add diarization speaker count metrics
+- feat: add support for adding metrics together, to evaluate files in parallel (@nryant, @Atishyy27)
 - fix: fix metrics for empty references (@Atishyy27)
 - fix: restore score-distribution plots with current Matplotlib versions
 - fix: report a helpful installation error when transcription metrics are used

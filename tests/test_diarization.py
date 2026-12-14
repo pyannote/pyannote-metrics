@@ -3,6 +3,7 @@ import pytest
 from pyannote.core import Annotation, Segment, Timeline
 
 from pyannote.metrics.diarization import (
+    DiarizationRelativeSpeakerCountError,
     DiarizationCoverage,
     DiarizationErrorRate,
     DiarizationPurity,
@@ -39,6 +40,7 @@ def test_speaker_count(expected, predicted):
     [
         (DiarizationSpeakerCountAccuracy, "correct", [1.0, 0.0, 0.0]),
         (DiarizationSpeakerCountError, "error", [0.0, 2.0, 3.0]),
+        (DiarizationRelativeSpeakerCountError, "error", [0.0, 2.0 / 3, 3.0]),
     ],
 )
 def test_speaker_count_accumulation(metric_class, component, scores):
@@ -206,3 +208,37 @@ def test_jaccard_error_rate_empty_reference():
     hypothesis[Segment(0, 10)] = "spk"
     # empty reference -> zero speaker count -> must not ZeroDivisionError
     assert JaccardErrorRate()(Annotation(), hypothesis) == 1.0
+
+
+@pytest.mark.parametrize(
+    "expected,predicted,error",
+    [
+        (4, 4, 0),
+        (4, 3, 0.25),
+        (4, 2, 0.5),
+        (8, 4, 0.5),
+        (2, 8, 3),
+        (0, 0, 0),
+        (0, 3, 3),
+        (3, 0, 1),
+    ],
+)
+def test_relative_speaker_count(expected, predicted, error):
+    metric = DiarizationRelativeSpeakerCountError()
+    assert metric(
+        speaker_annotation(expected),
+        speaker_annotation(predicted).rename_labels(generator="int"),
+        uem=Timeline([Segment(0, 2)]),
+    ) == pytest.approx(error)
+
+
+def test_relative_speaker_count_uem():
+    reference = speaker_annotation(4)
+    hypothesis = speaker_annotation(2)
+    reference[Segment(10, 20)] = "outside"
+    hypothesis[Segment(10, 20)] = "outside"
+    metric = DiarizationRelativeSpeakerCountError()
+    assert metric(reference, hypothesis, uem=Timeline([Segment(0, 2)])) == 0.5
+    assert metric(reference, hypothesis, uem=Timeline()) == 0
+    assert len(reference.labels()) == 5
+    assert len(hypothesis.labels()) == 3
