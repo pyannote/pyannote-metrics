@@ -44,8 +44,11 @@ SUBSTITUTION = "substitution"
 
 
 class BaseWordErrorRate(BaseMetric):
-    def validate(self, reference: SegLST, hypothesis: SegLST) -> str:
+    def validate(self, reference: SegLST, hypothesis: SegLST) -> str | None:
         """Validate that both reference and hypothesis are single-session
+
+        Either of them may be empty (e.g. a system that outputs nothing for
+        a file), as long as the other one tells which session is scored.
 
         Parameters
         ----------
@@ -56,13 +59,14 @@ class BaseWordErrorRate(BaseMetric):
 
         Returns
         -------
-        session_id : str
-            The single session ID found in both reference and hypothesis.
+        session_id : str or None
+            The single session ID found in reference and/or hypothesis,
+            or None when both are empty.
         """
 
         # check that reference is single session
         reference_session_ids = {s["session_id"] for s in reference}
-        if len(reference_session_ids) != 1:
+        if len(reference_session_ids) > 1:
             raise ValueError(
                 "Reference must contain exactly one session. "
                 f"Found sessions: {list(reference_session_ids)}"
@@ -70,21 +74,51 @@ class BaseWordErrorRate(BaseMetric):
 
         # check that hypothesis is single session
         hypothesis_session_ids = {s["session_id"] for s in hypothesis}
-        if len(hypothesis_session_ids) != 1:
+        if len(hypothesis_session_ids) > 1:
             raise ValueError(
                 "Hypothesis must contain exactly one session. "
                 f"Found sessions: {list(hypothesis_session_ids)}"
             )
 
         # check that both reference and hypothesis refer to the same single session
-        if reference_session_ids != hypothesis_session_ids:
+        if (
+            reference_session_ids
+            and hypothesis_session_ids
+            and reference_session_ids != hypothesis_session_ids
+        ):
             raise ValueError(
                 "Reference and hypothesis must refer to the same single session. "
                 f"Found reference sessions: {list(reference_session_ids)} "
                 f"and hypothesis sessions: {list(hypothesis_session_ids)}"
             )
 
-        return reference_session_ids.pop()
+        session_ids = reference_session_ids | hypothesis_session_ids
+        return session_ids.pop() if session_ids else None
+
+    @staticmethod
+    def _or_empty_transcript(segments: SegLST, session_id: str) -> SegLST:
+        """Replace an empty transcription by one segment with no words
+
+        meeteval refuses a session missing from reference or hypothesis,
+        and recommends an empty transcript instead.
+        """
+        if len(segments) > 0:
+            return segments
+        return SegLST(
+            [
+                {
+                    "session_id": session_id,
+                    "speaker": "<empty>",
+                    "start_time": 0.0,
+                    "end_time": 0.0,
+                    "words": "",
+                }
+            ]
+        )
+
+    @staticmethod
+    def _no_words() -> Details:
+        return {TOTAL: 0, INSERTION: 0, DELETION: 0, SUBSTITUTION: 0}
 
     @classmethod
     def metric_components(cls) -> MetricComponents:
@@ -130,7 +164,8 @@ class WordErrorRate(BaseWordErrorRate):
         reference: SegLST,
         hypothesis: SegLST,
     ) -> Details:
-        _ = self.validate(reference, hypothesis)
+        if self.validate(reference, hypothesis) is None:
+            return self._no_words()
 
         ref_txt = " ".join(
             s["words"] for s in sorted(reference, key=lambda s: s["start_time"])
@@ -178,6 +213,10 @@ class ConcatenatedMinimumPermutationWordErrorRate(BaseWordErrorRate):
         hypothesis: SegLST,
     ) -> Details:
         session_id = self.validate(reference, hypothesis)
+        if session_id is None:
+            return self._no_words()
+        reference = self._or_empty_transcript(reference, session_id)
+        hypothesis = self._or_empty_transcript(hypothesis, session_id)
 
         # compute concatenated minimum-permutation WER
         result: CPErrorRate = meeteval.wer.cpwer(
@@ -225,6 +264,10 @@ class TimeConstrainedMinimumPermutationWordErrorRate(BaseWordErrorRate):
         hypothesis: SegLST,
     ) -> Details:
         session_id = self.validate(reference, hypothesis)
+        if session_id is None:
+            return self._no_words()
+        reference = self._or_empty_transcript(reference, session_id)
+        hypothesis = self._or_empty_transcript(hypothesis, session_id)
 
         # compute time-constrained minimum-permutation WER
         result: CPErrorRate = meeteval.wer.tcpwer(
@@ -270,6 +313,10 @@ class TimeConstrainedOptimalReferenceCombinationWordErrorRate(BaseWordErrorRate)
         hypothesis: SegLST,
     ) -> Details:
         session_id = self.validate(reference, hypothesis)
+        if session_id is None:
+            return self._no_words()
+        reference = self._or_empty_transcript(reference, session_id)
+        hypothesis = self._or_empty_transcript(hypothesis, session_id)
 
         # compute time-constrained minimum-permutation WER
         result: OrcErrorRate = meeteval.wer.tcorcwer(
