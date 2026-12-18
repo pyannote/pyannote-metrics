@@ -151,7 +151,7 @@ class BaseMetric:
             self.accumulated_[name] += components[name]
 
         if detailed:
-            return components
+            return dict(components)
 
         return components[self.metric_name_]
 
@@ -268,7 +268,8 @@ class BaseMetric:
 
     def __iter__(self):
         """Iterator over the accumulated (uri, value)"""
-        yield from self.results_
+        for uri, components in self.results_:
+            yield uri, dict(components)
 
     def clone(self) -> "BaseMetric":
         """Construct a new empty metric with the same parameters as `self`.
