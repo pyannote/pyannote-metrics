@@ -129,6 +129,30 @@ def test_sum_does_not_modify_summands(files):
     assert [len(metric.results_) for metric in per_file] == [1, 1]
 
 
+def test_detailed_results_do_not_change_reports(files):
+    metric = DiarizationErrorRate()
+    details = metric(*files[0], detailed=True)
+    report = metric.report()
+
+    # Convert the returned score to a percentage for display.
+    details[metric.name] *= 100
+
+    assert metric.report().equals(report)
+
+
+def test_iterating_over_sum_keeps_file_scores_independent(files):
+    first, second = evaluate_separately(DiarizationErrorRate, files)
+    combined = first + second
+    original = first.report()
+    report = combined.report()
+
+    for _, details in combined:
+        details[combined.name] *= 100
+
+    assert first.report().equals(original)
+    assert combined.report().equals(report)
+
+
 class Normalizer:
     pass
 
