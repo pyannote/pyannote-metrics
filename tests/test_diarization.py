@@ -242,3 +242,19 @@ def test_relative_speaker_count_uem():
     assert metric(reference, hypothesis, uem=Timeline()) == 0
     assert len(reference.labels()) == 5
     assert len(hypothesis.labels()) == 3
+
+
+@pytest.mark.parametrize("metric_class", [DiarizationPurity, DiarizationCoverage])
+def test_purity_coverage_ignore_what_is_outside_uem(metric_class):
+    # inside [0, 10] there is one speaker and one cluster, which match exactly
+    first = Annotation()
+    first[Segment(0, 10)] = "A"
+    first[Segment(10, 20)] = "B"
+    second = Annotation()
+    second[Segment(0, 20)] = "x"
+    uem = Timeline([Segment(0, 10)])
+
+    for reference, hypothesis in [(first, second), (second, first)]:
+        detail = metric_class()(reference, hypothesis, uem=uem, detailed=True)
+        assert detail["total"] == 10
+        assert detail["correct"] == 10
