@@ -62,7 +62,7 @@ def det_curve(
     """
 
     if distances:
-        scores = -scores
+        scores = -np.asarray(scores)
 
     # compute false positive and false negative rates
     # (a.k.a. false alarm and false rejection rates)
