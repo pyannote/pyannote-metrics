@@ -1,5 +1,9 @@
 # Changelog
 
+## Next version
+
+- fix: fix `IdentificationErrorAnalysis.regression` raising `AttributeError`
+
 ## Version 4.3.0 (2026-12-02)
 
 - feat: add `DiarizationRelativeSpeakerCountError`, averaged equally across files

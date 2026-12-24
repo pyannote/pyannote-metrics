@@ -2,6 +2,7 @@ import numpy.testing as npt
 import pytest
 from pyannote.core import Annotation, Segment
 
+from pyannote.metrics.errors.identification import IdentificationErrorAnalysis
 from pyannote.metrics.identification import (
     IdentificationErrorRate,
     IdentificationPrecision,
@@ -69,3 +70,37 @@ def test_recall(reference, hypothesis):
     identificationRecall = IdentificationRecall()
     recall = identificationRecall(reference, hypothesis)
     npt.assert_almost_equal(recall, 0.710, decimal=3)
+
+
+def test_error_analysis_regression(reference, hypothesis):
+    after = Annotation()
+    after[Segment(0, 10)] = "A"
+    after[Segment(12, 20)] = "B"
+    after[Segment(22, 38)] = "C"
+    after[Segment(38, 40)] = "D"
+
+    analysis = IdentificationErrorAnalysis()
+    behaviors = analysis.regression(reference, hypothesis, after)
+    labels = {
+        segment: label for segment, _, label in behaviors.itertracks(yield_label=True)
+    }
+
+    # "A" was missed over [0, 2] before and is correct after
+    assert labels[Segment(0, 2)] == (
+        "improvement",
+        ("missed detection", "A", None),
+        ("correct", "A", "A"),
+    )
+    # false alarm over [10, 12] is gone
+    assert labels[Segment(10, 12)] == ("improvement", ("false alarm", None, "A"), None)
+    # same false alarm before and after
+    assert labels[Segment(22, 24)] == (
+        "both_incorrect",
+        ("false alarm", None, "C"),
+        ("false alarm", None, "C"),
+    )
+    assert {status for status, _, _ in labels.values()} == {
+        "improvement",
+        "both_correct",
+        "both_incorrect",
+    }
