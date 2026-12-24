@@ -171,10 +171,10 @@ class IdentificationErrorAnalysis(UEMSupportMixin):
         common_timeline = common_timeline.segmentation()
 
         # align 'before' errors on common timeline
-        B = self._tagger(errors_before, common_timeline)
+        B = self.project(errors_before, common_timeline)
 
         # align 'after' errors on common timeline
-        A = self._tagger(errors_after, common_timeline)
+        A = self.project(errors_after, common_timeline)
 
         for segment in common_timeline:
             old_errors = B.get_labels(segment, unique=False)
