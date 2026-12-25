@@ -709,8 +709,7 @@ class DiarizationHomogeneity(UEMSupportMixin, BaseMetric):
             skip_overlap=self.skip_overlap,
         )
 
-        # cooccurrence matrix
-        matrix = reference * hypothesis
+        matrix = self._cooccurrence_matrix(reference, hypothesis)
 
         duration = np.sum(matrix)
         rduration = np.sum(matrix, axis=1)
@@ -727,6 +726,11 @@ class DiarizationHomogeneity(UEMSupportMixin, BaseMetric):
         )
 
         return detail
+
+    def _cooccurrence_matrix(
+        self, reference: Annotation, hypothesis: Annotation
+    ) -> np.ndarray:
+        return reference * hypothesis
 
     def compute_metric(self, detail):
         numerator = 1.0 * detail[HOMOGENEITY_CROSS_ENTROPY]
@@ -761,11 +765,8 @@ class DiarizationCompleteness(DiarizationHomogeneity):
     def metric_name(cls):
         return COMPLETENESS_NAME
 
-    def compute_components(
-        self,
-        reference: Annotation,
-        hypothesis: Annotation,
-        uem: Timeline | None = None,
-        **kwargs,
-    ) -> Details:
-        return super().compute_components(hypothesis, reference, uem=uem, **kwargs)
+    def _cooccurrence_matrix(
+        self, reference: Annotation, hypothesis: Annotation
+    ) -> np.ndarray:
+        # Swap the entropy axes only after applying the reference-based mask.
+        return super()._cooccurrence_matrix(hypothesis, reference)
