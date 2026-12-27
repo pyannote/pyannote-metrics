@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: respect the evaluation map in segmentation coverage, purity, and F-measure
+
 ## Version 4.3.0 (2026-12-02)
 
 - feat: add `DiarizationRelativeSpeakerCountError`, averaged equally across files

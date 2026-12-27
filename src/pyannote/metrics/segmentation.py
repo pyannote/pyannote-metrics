@@ -85,7 +85,10 @@ class SegmentationCoverage(BaseMetric):
         return partition.crop(coverage, mode="intersection").relabel_tracks()
 
     def _preprocess(
-        self, reference: Annotation, hypothesis: Annotation | Timeline
+        self,
+        reference: Annotation,
+        hypothesis: Annotation | Timeline,
+        uem: Timeline | Segment | None = None,
     ) -> tuple[Annotation, Annotation]:
 
         if not isinstance(reference, Annotation):
@@ -93,6 +96,11 @@ class SegmentationCoverage(BaseMetric):
 
         if isinstance(hypothesis, Annotation):
             hypothesis: Timeline = hypothesis.get_timeline()
+
+        if uem is not None:
+            uem = Timeline([uem]) if isinstance(uem, Segment) else uem.support()
+            reference = reference.crop(uem, mode="intersection")
+            hypothesis = hypothesis.crop(uem, mode="intersection")
 
         # reference where short intra-label gaps are removed
         filled = Timeline()
@@ -107,6 +115,11 @@ class SegmentationCoverage(BaseMetric):
 
         # reference coverage after filling gaps
         coverage = filled.support()
+        if uem is not None:
+            # Filling short gaps can restore time excluded by the UEM.
+            coverage = coverage.crop(uem, mode="intersection")
+            # Include reference speech before the first and after the last hypothesis boundary.
+            hypothesis.update(coverage)
 
         reference_partition = self._partition(filled, coverage)
         hypothesis_partition = self._partition(hypothesis, coverage)
@@ -137,7 +150,9 @@ class SegmentationCoverage(BaseMetric):
     def compute_components(
         self, reference: Annotation, hypothesis: Annotation | Timeline, **kwargs
     ):
-        reference, hypothesis = self._preprocess(reference, hypothesis)
+        reference, hypothesis = self._preprocess(
+            reference, hypothesis, uem=kwargs.get("uem")
+        )
         return self._process(reference, hypothesis)
 
     def compute_metric(self, detail: Details) -> float:
@@ -165,7 +180,9 @@ class SegmentationPurity(SegmentationCoverage):
     def compute_components(
         self, reference: Annotation, hypothesis: Annotation | Timeline, **kwargs
     ) -> Details:
-        reference, hypothesis = self._preprocess(reference, hypothesis)
+        reference, hypothesis = self._preprocess(
+            reference, hypothesis, uem=kwargs.get("uem")
+        )
         return self._process(hypothesis, reference)
 
 
@@ -196,11 +213,7 @@ class SegmentationPurityCoverageFMeasure(SegmentationCoverage):
         super().__init__(tolerance=tolerance, **kwargs)
         self.beta = beta
 
-    def _process(
-        self, reference: Annotation, hypothesis: Annotation | Timeline
-    ) -> Details:
-        reference, hypothesis = self._preprocess(reference, hypothesis)
-
+    def _process(self, reference: Annotation, hypothesis: Annotation) -> Details:
         detail = self.init_components()
 
         # cooccurrence matrix coverage
@@ -213,11 +226,6 @@ class SegmentationPurityCoverageFMeasure(SegmentationCoverage):
         detail[PTY_INTER] = np.sum(np.max(K, axis=0)).item() if K.size else 0.0
 
         return detail
-
-    def compute_components(
-        self, reference: Annotation, hypothesis: Annotation | Timeline, **kwargs
-    ) -> Details:
-        return self._process(reference, hypothesis)
 
     def compute_metric(self, detail: Details) -> float:
         _, _, value = self.compute_metrics(detail=detail)
