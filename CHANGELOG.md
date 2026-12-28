@@ -1,5 +1,9 @@
 # Changelog
 
+## Next version
+
+- fix: apply `uem` in `DiarizationPurity` and `DiarizationCoverage` (@Atishyy27)
+
 ## Version 4.3.0 (2026-12-02)
 
 - feat: add `DiarizationRelativeSpeakerCountError`, averaged equally across files

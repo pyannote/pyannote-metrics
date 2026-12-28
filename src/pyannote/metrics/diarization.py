@@ -615,6 +615,10 @@ class DiarizationPurity(UEMSupportMixin, BaseMetric):
     ) -> Details:
         detail = self.init_components()
 
+        # crop reference and hypothesis to evaluated regions (uem)
+        if uem is not None:
+            reference, hypothesis = self.uemify(reference, hypothesis, uem=uem)
+
         duration = 0
         largest = 0
 
