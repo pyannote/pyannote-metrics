@@ -104,6 +104,20 @@ The `optimal` version uses the Hungarian algorithm to compute the mapping that m
 
 In practice, the `greedy` version is much faster than the `optimal` one, especially for files with a large number of speakers -- though it may slightly over-estimate the value of the diarization error rate.
 
+Pause-aware decomposition
+*************************
+
+Annotation guidelines differ in how short pauses within a speaker turn are handled (some split turns at every silence, others bridge them), which can inflate the diarization error rate without reflecting genuine system errors.
+:class:`DecomposedDiarizationErrorRate` implements the exact decomposition proposed by `Horiguchi et al. <https://arxiv.org/abs/2609.11007>`_:
+
+.. math::
+
+    \text{DER} = \text{core DER} + \text{pause DER}
+
+The diarization error rate and the optimal mapping are left unchanged.
+Missed detection occurring within an internal pause of a mapped hypothesis speaker, no longer than `pause_threshold` and bridged by a single segment of the other side, is attributed to the pause component.
+All other errors, including speaker confusion, make up the core component.
+
 Purity and coverage
 *******************
 

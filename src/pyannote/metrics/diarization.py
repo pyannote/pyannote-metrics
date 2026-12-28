@@ -25,12 +25,23 @@
 
 """Metrics for diarization"""
 
+import bisect
+import itertools
+import math
+
 import numpy as np
-from pyannote.core import Annotation, Timeline
+import pandas as pd
+from pyannote.core import Annotation, Segment, Timeline
 from pyannote.core.utils.types import Label
 
 from .base import BaseMetric
-from .identification import IdentificationErrorRate
+from .identification import (
+    IER_CONFUSION,
+    IER_FALSE_ALARM,
+    IER_MISS,
+    IER_TOTAL,
+    IdentificationErrorRate,
+)
 from .matcher import GreedyMapper, HungarianMapper
 from .types import Details, MetricComponents
 from .utils import UEMSupportMixin
@@ -301,6 +312,247 @@ class DiarizationErrorRate(IdentificationErrorRate):
         return super().compute_components(
             reference, mapped, uem=uem, collar=0.0, skip_overlap=False, **kwargs
         )
+
+
+DER_MISS_PAUSE = "missed detection (pause)"
+DER_MISS_CORE = "missed detection (core)"
+DER_FALSE_ALARM_PAUSE = "false alarm (pause)"
+DER_FALSE_ALARM_CORE = "false alarm (core)"
+DER_CORE_NAME = "core diarization error rate"
+DER_PAUSE_NAME = "pause diarization error rate"
+
+
+def _fillable_pauses(
+    timeline: Timeline, other: Timeline, pause_threshold: float
+) -> list[Segment]:
+    """Internal pauses of `timeline` that `other` explains by pause filling
+
+    A pause is the gap between two consecutive segments of `timeline`. It is
+    fillable when it lasts at most `pause_threshold` and a single segment of
+    `other` strictly extends beyond both of its boundaries.
+
+    Parameters
+    ----------
+    timeline, other : Timeline
+        Activity of a single speaker in each annotation (already supported,
+        i.e. sorted and without overlapping or adjacent segments).
+    pause_threshold : float
+        Maximum duration of a fillable pause.
+    """
+    others = list(other)
+    starts = [segment.start for segment in others]
+    segments = list(timeline)
+    pauses = []
+    for left, right in itertools.pairwise(segments):
+        start, end = left.end, right.start
+        if end - start > pause_threshold:
+            continue
+        # last segment of `other` starting strictly before the pause
+        i = bisect.bisect_left(starts, start) - 1
+        if i >= 0 and others[i].end > end:
+            pauses.append(Segment(start, end))
+    return pauses
+
+
+class DecomposedDiarizationErrorRate(DiarizationErrorRate):
+    """Diarization error rate decomposed into pause-attributable and core errors
+
+    Implements the decomposition described in [1]_:
+
+        ``DER = core DER + pause DER``
+
+    The DER value and the optimal speaker mapping are those of
+    :class:`DiarizationErrorRate`. Only the breakdown changes: missed
+    detection and false alarm are each split into a pause-attributable part
+    and a core part, while speaker confusion is always part of core error.
+
+    Parameters
+    ----------
+    pause_threshold : float, optional
+        Maximum duration (in seconds) of a pause that can be attributed to
+        pause filling. Defaults to infinity (no limit). Zero disables pause
+        attribution (core DER then equals DER).
+    collar : float, optional
+        Duration (in seconds) of collars removed from evaluation around
+        boundaries of reference segments. Pause compatibility is determined
+        before removing collars.
+    skip_overlap : bool, optional
+        Set to True to not evaluate overlap regions.
+        Defaults to False (i.e. keep overlap regions).
+
+    Examples
+    --------
+        >>> metric = DecomposedDiarizationErrorRate()
+        >>> components = metric(reference, hypothesis, detailed=True)  # doctest: +SKIP
+        >>> metric.core_der(components), metric.pause_der(components)  # doctest: +SKIP
+        >>> metric.core_der(), metric.pause_der()  # accumulated  # doctest: +SKIP
+
+    References
+    ----------
+    .. [1] S. Horiguchi, M. Delcroix, N. Tawara, A. Plaquet. "Diarization
+       Error Decomposition Under Pause Annotation Ambiguity". arXiv:2609.11007.
+    """
+
+    @classmethod
+    def metric_components(cls) -> MetricComponents:
+        return super().metric_components() + [
+            DER_MISS_PAUSE,
+            DER_MISS_CORE,
+            DER_FALSE_ALARM_PAUSE,
+            DER_FALSE_ALARM_CORE,
+        ]
+
+    def __init__(
+        self,
+        pause_threshold: float = math.inf,
+        collar: float = 0.0,
+        skip_overlap: bool = False,
+        **kwargs,
+    ):
+        super().__init__(collar=collar, skip_overlap=skip_overlap, **kwargs)
+        if pause_threshold < 0:
+            raise ValueError("'pause_threshold' must be non-negative.")
+        self.pause_threshold = pause_threshold
+
+    def compute_components(
+        self,
+        reference: Annotation,
+        hypothesis: Annotation,
+        uem: Timeline | None = None,
+        **kwargs,
+    ) -> Details:
+        # labels renamed as in DiarizationErrorRate (str for reference, int
+        # for hypothesis)
+        reference = reference.rename_labels(generator="string")
+        hypothesis = hypothesis.rename_labels(generator="int")
+
+        # scored region and optimal mapping, as in DiarizationErrorRate
+        # (collars are computed from the uncropped reference boundaries)
+        cropped_reference, cropped_hypothesis, uem = self.uemify(
+            reference, hypothesis, uem=uem, returns_uem=True
+        )
+        scored_reference, scored_hypothesis, scored_uem = self.uemify(
+            reference,
+            hypothesis,
+            uem=uem,
+            collar=self.collar,
+            skip_overlap=self.skip_overlap,
+            returns_uem=True,
+        )
+        mapping = self.optimal_mapping(scored_reference, scored_hypothesis)
+        mapped = scored_hypothesis.rename_labels(mapping=mapping)
+
+        # pause compatibility is determined before collar and overlap removal
+        reference, hypothesis = cropped_reference, cropped_hypothesis
+        hyp_pauses = Annotation(uri=reference.uri)
+        ref_pauses = Annotation(uri=reference.uri)
+        for hyp_label, ref_label in mapping.items():
+            r = reference.label_timeline(ref_label).support()
+            h = hypothesis.label_timeline(hyp_label).support()
+            for pause in _fillable_pauses(h, r, self.pause_threshold):
+                hyp_pauses[pause, hyp_pauses.new_track(pause)] = ref_label
+            for pause in _fillable_pauses(r, h, self.pause_threshold):
+                ref_pauses[pause, ref_pauses.new_track(pause)] = ref_label
+        hyp_pauses = hyp_pauses.crop(scored_uem, mode="intersection")
+        ref_pauses = ref_pauses.crop(scored_uem, mode="intersection")
+
+        # project everything onto a common segmentation
+        annotations = [scored_reference, mapped, hyp_pauses, ref_pauses]
+        timeline = Timeline(uri=reference.uri)
+        for annotation in annotations:
+            timeline.update(annotation.get_timeline(copy=False))
+        timeline = timeline.segmentation()
+        R, H, PM, PF = (self.project(a, timeline) for a in annotations)
+
+        detail = self.init_components()
+        for segment in timeline:
+            duration = segment.duration
+            counts, _ = self.matcher_(
+                R.get_labels(segment, unique=False),
+                H.get_labels(segment, unique=False),
+            )
+            for component in super().metric_components():
+                detail[component] += duration * counts[component]
+
+            detail[DER_MISS_PAUSE] += duration * min(
+                counts[IER_MISS], len(PM.get_labels(segment))
+            )
+            detail[DER_FALSE_ALARM_PAUSE] += duration * min(
+                counts[IER_FALSE_ALARM], len(PF.get_labels(segment))
+            )
+
+        detail[DER_MISS_CORE] = detail[IER_MISS] - detail[DER_MISS_PAUSE]
+        detail[DER_FALSE_ALARM_CORE] = (
+            detail[IER_FALSE_ALARM] - detail[DER_FALSE_ALARM_PAUSE]
+        )
+        return detail
+
+    def _partial_der(
+        self, detail: Details | None, miss: str, false_alarm: str, confusion: bool
+    ) -> float:
+        if detail is None:
+            detail = self.accumulated_
+        numerator = self.miss * detail[miss] + self.false_alarm * detail[false_alarm]
+        if confusion:
+            numerator += self.confusion * detail[IER_CONFUSION]
+        # same convention as IdentificationErrorRate.compute_metric
+        total = detail[IER_TOTAL]
+        if total == 0.0:
+            return 0.0 if numerator == 0.0 else 1.0
+        return numerator / total
+
+    def core_der(self, detail: Details | None = None) -> float:
+        """Core diarization error rate
+
+        Parameters
+        ----------
+        detail : dict, optional
+            Components returned with `detailed=True`.
+            Defaults to accumulated components.
+        """
+        return self._partial_der(
+            detail, DER_MISS_CORE, DER_FALSE_ALARM_CORE, confusion=True
+        )
+
+    def pause_der(self, detail: Details | None = None) -> float:
+        """Pause-attributable diarization error rate
+
+        Parameters
+        ----------
+        detail : dict, optional
+            Components returned with `detailed=True`.
+            Defaults to accumulated components.
+        """
+        return self._partial_der(
+            detail, DER_MISS_PAUSE, DER_FALSE_ALARM_PAUSE, confusion=False
+        )
+
+    def report(self, display: bool = False) -> pd.DataFrame:
+        """Evaluation report, with additional core and pause DER columns"""
+
+        df = super().report(display=False)
+        details = [
+            {component: row[component, ""] for component in self.metric_components()}
+            for _, row in df.iterrows()
+        ]
+        position = df.columns.get_loc((self.name, "%")) + 1
+        for name, rate in [
+            (DER_PAUSE_NAME, self.pause_der),
+            (DER_CORE_NAME, self.core_der),
+        ]:
+            df.insert(position, (name, "%"), [100 * rate(d) for d in details])
+
+        if display:
+            print(
+                df.to_string(
+                    index=True,
+                    sparsify=False,
+                    justify="right",
+                    float_format=lambda f: f"{f:.2f}",
+                )
+            )
+
+        return df
 
 
 class GreedyDiarizationErrorRate(IdentificationErrorRate):

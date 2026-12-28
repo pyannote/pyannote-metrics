@@ -1,5 +1,9 @@
 # Changelog
 
+## develop
+
+- feat: add new metric to split DER into pause and core components ([Horiguchi et al.](https://arxiv.org/abs/2609.11007))
+- feat: add `--pause-threshold` option to `pyannote-metrics diarization` to report core and pause DER
 ## Version 4.3.0 (2026-12-02)
 
 - feat: add `DiarizationRelativeSpeakerCountError`, averaged equally across files
