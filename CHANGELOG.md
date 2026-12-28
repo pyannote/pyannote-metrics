@@ -1,5 +1,9 @@
 # Changelog
 
+## Next version
+
+- fix: fix `precision_recall_curve` and `Calibration` with recent versions of scikit-learn (@antonsoo)
+
 ## Version 4.3.0 (2026-12-02)
 
 - feat: add `DiarizationRelativeSpeakerCountError`, averaged equally across files
