@@ -104,6 +104,25 @@ def test_accuracy(reference, hypothesis):
     npt.assert_almost_equal(accuracy, 0.75, decimal=3)
 
 
+def test_accuracy_many_to_one_intersections_and_disconnected_uem():
+    reference = Annotation()
+    reference[Segment(0, 4)] = "A"
+    reference[Segment(3, 5)] = "B"
+    reference[Segment(8, 10)] = "A"
+    hypothesis = Annotation()
+    hypothesis[Segment(1, 2)] = "speech"
+    hypothesis[Segment(3, 6)] = "speech"
+    hypothesis[Segment(9, 12)] = "speech"
+    uem = Timeline([Segment(0, 6), Segment(8, 13)])
+
+    for left, right in [(reference, hypothesis), (hypothesis, reference)]:
+        details = DetectionAccuracy()(left, right, uem=uem, detailed=True)
+        assert details["true positive"] == 4.0
+        assert details["true negative"] == 1.0
+        assert details["false positive"] == 3.0
+        assert details["false negative"] == 3.0
+
+
 def test_precision(reference, hypothesis):
     # 14 true positive / 17 detected
     detectionPrecision = DetectionPrecision()

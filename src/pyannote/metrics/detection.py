@@ -30,6 +30,26 @@ from .base import BaseMetric, f_measure
 from .types import Details, MetricComponents
 from .utils import UEMSupportMixin
 
+
+def _intersection_duration(left: Timeline, right: Timeline) -> float:
+    """Intersection length of two timelines of sorted, disjoint segments.
+
+    Each side comes from support() or gaps(). Once a segment ends, no
+    later segment on the other side can intersect it.
+    """
+    left_iter, right_iter = iter(left), iter(right)
+    a, b = next(left_iter, None), next(right_iter, None)
+    total = 0.0
+    while a is not None and b is not None:
+        if a.intersects(b):
+            total += (a & b).duration
+        if a.end <= b.end:
+            a = next(left_iter, None)
+        else:
+            b = next(right_iter, None)
+    return total
+
+
 DER_NAME = "detection error rate"
 DER_TOTAL = "total"
 DER_FALSE_ALARM = "false alarm"
@@ -96,13 +116,9 @@ class DetectionErrorRate(UEMSupportMixin, BaseMetric):
         reference_ = reference.gaps(support=uem)
         hypothesis_ = hypothesis.gaps(support=uem)
 
-        false_positive = 0.0
-        for r_, h in reference_.co_iter(hypothesis):
-            false_positive += (r_ & h).duration
+        false_positive = _intersection_duration(reference_, hypothesis)
 
-        false_negative = 0.0
-        for r, h_ in reference.co_iter(hypothesis_):
-            false_negative += (r & h_).duration
+        false_negative = _intersection_duration(reference, hypothesis_)
 
         detail = {}
         detail[DER_MISS] = false_negative
@@ -190,21 +206,13 @@ class DetectionAccuracy(DetectionErrorRate):
         reference_ = reference.gaps(support=uem)
         hypothesis_ = hypothesis.gaps(support=uem)
 
-        true_positive = 0.0
-        for r, h in reference.co_iter(hypothesis):
-            true_positive += (r & h).duration
+        true_positive = _intersection_duration(reference, hypothesis)
 
-        true_negative = 0.0
-        for r_, h_ in reference_.co_iter(hypothesis_):
-            true_negative += (r_ & h_).duration
+        true_negative = _intersection_duration(reference_, hypothesis_)
 
-        false_positive = 0.0
-        for r_, h in reference_.co_iter(hypothesis):
-            false_positive += (r_ & h).duration
+        false_positive = _intersection_duration(reference_, hypothesis)
 
-        false_negative = 0.0
-        for r, h_ in reference.co_iter(hypothesis_):
-            false_negative += (r & h_).duration
+        false_negative = _intersection_duration(reference, hypothesis_)
 
         detail = {}
         detail[ACCURACY_TRUE_NEGATIVE] = true_negative
@@ -289,13 +297,9 @@ class DetectionPrecision(DetectionErrorRate):
 
         reference_ = reference.gaps(support=uem)
 
-        true_positive = 0.0
-        for r, h in reference.co_iter(hypothesis):
-            true_positive += (r & h).duration
+        true_positive = _intersection_duration(reference, hypothesis)
 
-        false_positive = 0.0
-        for r_, h in reference_.co_iter(hypothesis):
-            false_positive += (r_ & h).duration
+        false_positive = _intersection_duration(reference_, hypothesis)
 
         detail = {}
         detail[PRECISION_RETRIEVED] = true_positive + false_positive
@@ -370,13 +374,9 @@ class DetectionRecall(DetectionErrorRate):
 
         hypothesis_ = hypothesis.gaps(support=uem)
 
-        true_positive = 0.0
-        for r, h in reference.co_iter(hypothesis):
-            true_positive += (r & h).duration
+        true_positive = _intersection_duration(reference, hypothesis)
 
-        false_negative = 0.0
-        for r, h_ in reference.co_iter(hypothesis_):
-            false_negative += (r & h_).duration
+        false_negative = _intersection_duration(reference, hypothesis_)
 
         detail = {}
         detail[RECALL_RELEVANT] = true_positive + false_negative
@@ -472,17 +472,11 @@ class DetectionPrecisionRecallFMeasure(UEMSupportMixin, BaseMetric):
         # Better to recompute everything from scratch instead of calling the
         # DetectionPrecision & DetectionRecall classes (we skip one of the loop
         # that computes the amount of true positives).
-        true_positive = 0.0
-        for r, h in reference.co_iter(hypothesis):
-            true_positive += (r & h).duration
+        true_positive = _intersection_duration(reference, hypothesis)
 
-        false_positive = 0.0
-        for r_, h in reference_.co_iter(hypothesis):
-            false_positive += (r_ & h).duration
+        false_positive = _intersection_duration(reference_, hypothesis)
 
-        false_negative = 0.0
-        for r, h_ in reference.co_iter(hypothesis_):
-            false_negative += (r & h_).duration
+        false_negative = _intersection_duration(reference, hypothesis_)
 
         detail = {
             DFS_PRECISION_RETRIEVED: true_positive + false_positive,
@@ -618,14 +612,10 @@ class DetectionCostFunction(UEMSupportMixin, BaseMetric):
         neg_dur = reference_.duration()
 
         # Compute total miss duration.
-        miss_dur = 0.0
-        for r, h_ in reference.co_iter(hypothesis_):
-            miss_dur += (r & h_).duration
+        miss_dur = _intersection_duration(reference, hypothesis_)
 
         # Compute total false alarm duration.
-        fa_dur = 0.0
-        for r_, h in reference_.co_iter(hypothesis):
-            fa_dur += (r_ & h).duration
+        fa_dur = _intersection_duration(reference_, hypothesis)
 
         components = {
             DCF_POS_TOTAL: pos_dur,
